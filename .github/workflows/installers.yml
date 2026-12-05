@@ -1,0 +1,173 @@
+# Builds the installers, and proves each installed copy can convert. Runs by hand (Actions >
+# Installers > Run workflow), or on a version tag (v2.0.0), which also publishes the
+# release once every check has passed.
+name: Installers
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      only:
+        description: Which system to build
+        type: choice
+        default: all
+        options: [all, windows, macos, linux]
+
+concurrency:
+  group: installers-${{ github.ref }}-${{ inputs.only }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    if: github.event_name == 'push' || inputs.only == 'all' || inputs.only == 'windows'
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release -p cocoon
+      - name: Gather Cocoon and FFmpeg into one folder
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $out = "dist\Cocoon"
+          New-Item -ItemType Directory -Force "$out\tools", "$out\licenses" | Out-Null
+          Copy-Item target\release\cocoon.exe $out
+          Copy-Item LICENSE "$out\licenses\Cocoon-GPL.txt"
+          # The newest released FFmpeg (GPL build, with H.264) from BtbN's FFmpeg-Builds.
+          $assets = gh release view latest --repo BtbN/FFmpeg-Builds --json assets --jq '.assets[].name'
+          $zip = $assets | Where-Object { $_ -match '^ffmpeg-n[0-9.]+-latest-win64-gpl-[0-9.]+\.zip$' } |
+              Sort-Object { [version]($_ -replace '^ffmpeg-n([0-9.]+)-.*', '$1') } | Select-Object -Last 1
+          if (-not $zip) { throw "no FFmpeg build found" }
+          gh release download latest --repo BtbN/FFmpeg-Builds --pattern $zip --dir $env:RUNNER_TEMP
+          Expand-Archive "$env:RUNNER_TEMP\$zip" -DestinationPath "$env:RUNNER_TEMP\ffmpeg"
+          $dir = (Get-ChildItem "$env:RUNNER_TEMP\ffmpeg" -Directory | Select-Object -First 1).FullName
+          Copy-Item "$dir\bin\ffmpeg.exe", "$dir\bin\ffprobe.exe" "$out\tools"
+          Copy-Item "$dir\LICENSE.txt" "$out\licenses\FFmpeg-LICENSE.txt"
+          Set-Content "$out\licenses\FFmpeg-SOURCE.txt" "tools\ffmpeg.exe and tools\ffprobe.exe are an unchanged build ($zip) from https://github.com/BtbN/FFmpeg-Builds, made from FFmpeg's source at https://ffmpeg.org and the libraries that project lists. Its license (GPL) is in FFmpeg-LICENSE.txt."
+      - name: Make the installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"').Matches[0].Groups[1].Value
+          & $iscc "/DVersion=$version" packaging\windows\cocoon.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Compress-Archive -Path dist\Cocoon -DestinationPath "dist\Cocoon-$version-windows-portable.zip"
+      - name: Install it and convert something
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem dist\*-windows-setup.exe).FullName
+          $target = "$env:RUNNER_TEMP\installed"
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/CURRENTUSER', "/DIR=$target" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "the installer failed: $($p.ExitCode)" }
+          # Nothing from the build machine may help the installed copy.
+          $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
+          $report = "$env:RUNNER_TEMP\check.txt"
+          $p = Start-Process "$target\cocoon.exe" -ArgumentList '--self-check', $report -Wait -PassThru
+          Get-Content $report
+          if ($p.ExitCode -ne 0) { throw "the installed copy can't convert" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cocoon-windows
+          path: |
+            dist/*-windows-setup.exe
+            dist/*-windows-portable.zip
+
+  macos:
+    if: github.event_name == 'push' || inputs.only == 'all' || inputs.only == 'macos'
+    # One app for Apple and Intel processors; FFmpeg comes from conda-forge.
+    runs-on: macos-15
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - run: brew install micromamba
+      - run: ./packaging/macos/build.sh
+      - name: Convert something as each kind of Mac, with the build's libraries out of reach
+        run: |
+          rules="(version 1)(allow default)(deny file-read* (subpath \"$PWD/target/conda\") (subpath \"$(brew --prefix)/lib\") (subpath \"$(brew --prefix)/opt\") (subpath \"$(brew --prefix)/bin\"))"
+          for arch in arm64 x86_64; do
+            echo "as $arch:"
+            sandbox-exec -p "$rules" arch -$arch dist/Cocoon.app/Contents/MacOS/cocoon --self-check
+          done
+          codesign --verify --deep --strict dist/Cocoon.app
+      - name: Open files the way the Finder does
+        run: |
+          mkdir -p "$RUNNER_TEMP/files"
+          sips -s format png /System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/GenericDocumentIcon.icns --out "$RUNNER_TEMP/files/One.png" >/dev/null
+          cp "$RUNNER_TEMP/files/One.png" "$RUNNER_TEMP/files/Two.png"
+          app="$PWD/dist/Cocoon.app"
+          log="$RUNNER_TEMP/opened.log"
+          open --env COCOON_PROFILE_DIR="$RUNNER_TEMP/profile" --env COCOON_OPENED_LOG="$log" -a "$app" "$RUNNER_TEMP/files/One.png"
+          sleep 15
+          open -a "$app" "$RUNNER_TEMP/files/Two.png"
+          sleep 8
+          echo "opened through the Finder's way:"; cat "$log" || true
+          pkill -x cocoon || true
+          grep -q 'One.png' "$log"
+          grep -q 'Two.png' "$log"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cocoon-macos
+          path: dist/*.dmg
+
+  intel:
+    # The same download, on a real Intel Mac.
+    needs: macos
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Cocoon-macos
+      - run: |
+          hdiutil attach -nobrowse -mountpoint /tmp/disk ./*.dmg
+          cp -R /tmp/disk/Cocoon.app .
+          hdiutil detach /tmp/disk
+          uname -m
+          lipo -archs Cocoon.app/Contents/MacOS/cocoon Cocoon.app/Contents/MacOS/ffmpeg
+          Cocoon.app/Contents/MacOS/cocoon --self-check
+
+  linux:
+    if: github.event_name == 'push' || inputs.only == 'all' || inputs.only == 'linux'
+    # Built on an older release so the package installs there and on newer ones.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev ffmpeg
+      - name: Every format, without LibreOffice
+        run: cargo test --release -p cocoon-core -- --nocapture
+      - run: ./build-deb.sh
+      - run: sudo apt-get install -y ./dist/*.deb && cocoon --self-check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cocoon-linux
+          path: dist/*.deb
+
+  release:
+    # Only for a version tag, and only when every system built and passed.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, macos, intel, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Cocoon-{windows,macos,linux}
+          path: files
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l files
+          test "$(ls files/*.deb files/*.dmg files/*-windows-setup.exe files/*-windows-portable.zip | wc -l)" -eq 4
+          gh release create "$GITHUB_REF_NAME" files/* --verify-tag --latest \
+            --title "Cocoon ${GITHUB_REF_NAME#v}" --notes-file RELEASE-NOTES.md

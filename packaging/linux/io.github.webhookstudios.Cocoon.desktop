@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Cocoon
+GenericName=File Converter
+Comment=Convert videos, music, pictures, documents, slides, spreadsheets and PDFs
+Exec=cocoon %F
+Icon=io.github.webhookstudios.Cocoon
+Terminal=false
+StartupNotify=true
+StartupWMClass=io.github.webhookstudios.Cocoon
+Categories=Utility;
+Keywords=sedge;convert;converter;format;video;audio;mp3;mp4;image;picture;photo;jpg;png;webp;pdf;docx;document;spreadsheet;slides;transcode;
+MimeType=video/mp4;video/x-m4v;video/x-matroska;video/webm;video/x-msvideo;video/avi;video/quicktime;video/x-ms-wmv;video/x-ms-asf;video/x-flv;video/mpeg;video/mp2t;video/3gpp;video/3gpp2;video/ogg;video/dv;application/x-matroska;audio/mpeg;audio/mp4;audio/x-m4a;audio/aac;audio/flac;audio/x-flac;audio/ogg;audio/x-vorbis+ogg;audio/x-opus+ogg;audio/opus;audio/wav;audio/x-wav;audio/x-ms-wma;audio/x-aiff;audio/x-ape;audio/x-wavpack;audio/x-matroska;audio/ac3;audio/amr;image/png;image/jpeg;image/webp;image/gif;image/bmp;image/tiff;image/x-icon;image/vnd.microsoft.icon;image/heif;image/heic;image/avif;image/jxl;image/svg+xml;image/svg+xml-compressed;image/x-tga;image/qoi;image/x-portable-pixmap;image/x-portable-graymap;image/x-portable-bitmap;image/x-portable-anymap;application/pdf;application/msword;application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.ms-word.document.macroEnabled.12;application/vnd.oasis.opendocument.text;application/rtf;text/rtf;text/plain;text/html;application/xhtml+xml;application/vnd.wordperfect;application/x-abiword;application/vnd.ms-powerpoint;application/vnd.openxmlformats-officedocument.presentationml.presentation;application/vnd.openxmlformats-officedocument.presentationml.slideshow;application/vnd.oasis.opendocument.presentation;application/vnd.ms-excel;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.ms-excel.sheet.macroEnabled.12;application/vnd.oasis.opendocument.spreadsheet;text/csv;text/tab-separated-values;

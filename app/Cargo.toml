@@ -1,0 +1,22 @@
+[package]
+name = "cocoon"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Convert videos, music, pictures, documents, slides, spreadsheets and PDFs"
+
+[dependencies]
+cocoon-core = { path = "../crates/cocoon-core" }
+sedge-kit = { path = "../crates/sedge-kit" }
+egui.workspace = true
+eframe.workspace = true
+winit.workspace = true
+serde_json.workspace = true
+rfd.workspace = true
+pollster.workspace = true
+open.workspace = true
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[build-dependencies]
+# Only does anything when building for Windows (the program's icon).
+winresource = "0.1"
