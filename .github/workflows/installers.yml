@@ -129,7 +129,7 @@ jobs:
           cp -R /tmp/disk/Cocoon.app .
           hdiutil detach /tmp/disk
           uname -m
-          lipo -archs Cocoon.app/Contents/MacOS/cocoon Cocoon.app/Contents/MacOS/ffmpeg
+          for part in cocoon ffmpeg ffprobe; do echo "$part: $(lipo -archs Cocoon.app/Contents/MacOS/$part)"; done
           Cocoon.app/Contents/MacOS/cocoon --self-check
 
   linux:
