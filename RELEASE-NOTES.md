@@ -1,9 +1,15 @@
-Cocoon 2.0 is rebuilt from the ground up in Rust, and now runs on Windows and Mac as well as Linux.
+# Cocoon 2.0.1
 
-- **Windows and Mac.** Installers for Windows 10/11 and one Mac app for Apple and Intel processors, with FFmpeg included, so video and sound work straight away.
-- **Right-click to convert everywhere.** Windows gets "Convert with Cocoon" in the right-click menu of files; the Mac gets Open With and Dock drops; Linux keeps "Convert To" in Files.
-- **One window.** Files you open while Cocoon is running join the list instead of opening another window.
-- **Fewer things to install.** Pictures and PDFs are handled inside Cocoon now: no picture loaders, Poppler or Ghostscript needed. Spreadsheets to CSV, XLSX and web pages, and documents to text and web pages, work even without LibreOffice.
-- **Better GIFs.** Animated GIFs from videos get a palette made from the clip itself.
-- **Legal & privacy** link at the bottom left of the start page: Cocoon keeps everything on your computer.
-- Your formats, options, results folder and theme from Cocoon 1.x carry over.
+A new look for the icon. Everything else works exactly as before.
+
+- The app icon has a warm gold touch, matching the newer apps in the family.
+
+## Installing
+
+| System | File |
+| --- | --- |
+| Linux (Ubuntu 22.04 or newer) | `cocoon_2.0.1_amd64.deb` |
+| Windows 10 and 11 | `Cocoon-2.0.1-windows-setup.exe`, or the portable `.zip` |
+| Mac | `Cocoon-2.0.1-macos-universal.dmg` |
+
+The Windows and Mac files aren't signed with a paid certificate. On Windows choose **More info**, then **Run anyway**. On a Mac, open the app once, then choose **Open Anyway** under System Settings › Privacy & Security.
