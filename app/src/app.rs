@@ -159,6 +159,8 @@ struct Toast {
 pub struct App {
     paths: Paths,
     settings: Settings,
+    /// Keeps Cocoon in the shared Sedge look (webhookstudios/theme.json).
+    follower: kit::shared::Follower,
     groups: Vec<Group>,
     batch: Option<Batch>,
     toast: Option<Toast>,
@@ -193,7 +195,9 @@ impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, first: Request, instance: Option<Listener>) -> App {
         kit::install_fonts(&cc.egui_ctx);
         let paths = Paths::get();
-        let settings = Settings::load(&paths.config);
+        let existed = paths.config.join("settings.json").exists();
+        let mut settings = Settings::load(&paths.config);
+        let follower = kit::shared::Follower::new("io.github.webhookstudios.Cocoon", "Cocoon", &mut settings.theme, &mut settings.scheme, &mut settings.accent, existed);
         let (tx, rx) = channel();
         let ctx = cc.egui_ctx.clone();
         if let Some(l) = &instance {
@@ -214,6 +218,7 @@ impl App {
         let mut app = App {
             paths,
             settings,
+            follower,
             groups: Vec::new(),
             batch: None,
             toast: None,
@@ -512,6 +517,10 @@ impl App {
     // ---- per frame -------------------------------------------------------------------------
 
     fn frame_start(&mut self, ctx: &egui::Context) {
+        let s = &mut self.settings;
+        if self.follower.poll(ctx, &mut s.theme, &mut s.scheme, &mut s.accent) {
+            s.save();
+        }
         let system_dark = ctx.system_theme().map(|t| t == egui::Theme::Dark).unwrap_or(true);
         let look = (self.settings.theme.clone(), self.settings.scheme.clone(), self.settings.accent.clone(), system_dark);
         if look != self.look {
@@ -714,6 +723,10 @@ impl App {
         });
 
         self.toast_ui(&ctx);
+        let s = &mut self.settings;
+        if kit::shared::overlays(&ctx, &mut self.follower, &mut s.theme, &mut s.scheme, &mut s.accent).changed {
+            s.save();
+        }
         self.dialogs(&ctx);
         self.apply_actions(&ctx);
         self.take_shot(&ctx);
@@ -744,9 +757,10 @@ impl App {
     fn main_menu(&mut self, button: &egui::Response) {
         let run = self.running();
         let beside = self.settings.outdir.is_empty();
-        egui::Popup::menu(button).show(|ui| {
+        // A click on the themes header or switch keeps the menu open; the items close it themselves.
+        egui::Popup::menu(button).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
             let s = &mut self.settings;
-            if kit::theme_picker(ui, &mut s.theme, &mut s.scheme, &mut s.accent).changed {
+            if kit::shared::theme_section(ui, &mut self.follower, &mut s.theme, &mut s.scheme, &mut s.accent).changed {
                 s.save();
             }
             ui.separator();
