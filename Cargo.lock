@@ -855,7 +855,7 @@ dependencies = [
 
 [[package]]
 name = "cocoon"
-version = "2.0.3"
+version = "2.0.4"
 dependencies = [
  "cocoon-core",
  "eframe",
@@ -872,7 +872,7 @@ dependencies = [
 
 [[package]]
 name = "cocoon-core"
-version = "2.0.3"
+version = "2.0.4"
 dependencies = [
  "calamine",
  "csv",
@@ -4172,7 +4172,7 @@ dependencies = [
 
 [[package]]
 name = "sedge-kit"
-version = "2.0.3"
+version = "2.0.4"
 dependencies = [
  "egui",
  "egui-phosphor",
