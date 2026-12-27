@@ -144,11 +144,15 @@ jobs:
       - name: Every format, without LibreOffice
         run: cargo test --release -p cocoon-core -- --nocapture
       - run: ./build-deb.sh
+      - name: Wrap the .deb as an AppImage
+        run: sudo apt-get install -y squashfs-tools && packaging/appimage.sh dist/*.deb dist
       - run: sudo apt-get install -y ./dist/*.deb && cocoon --self-check
       - uses: actions/upload-artifact@v4
         with:
           name: Cocoon-linux
-          path: dist/*.deb
+          path: |
+            dist/*.deb
+            dist/*.AppImage
 
   release:
     # Only for a version tag, and only when every system built and passed.
