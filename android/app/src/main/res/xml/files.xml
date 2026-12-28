@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Results are shared from here, before or after they are saved. -->
+<paths>
+    <cache-path name="results" path="out/" />
+</paths>
